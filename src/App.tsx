@@ -1,9 +1,11 @@
 import { useState, useEffect, useMemo, useRef, type CSSProperties } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { OrbitControls, Stars } from '@react-three/drei';
+import { EffectComposer, DepthOfField } from '@react-three/postprocessing';
 import { Vector3 } from 'three';
 import type { Group } from 'three';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+import type { DepthOfFieldEffect } from 'postprocessing';
 import type { SpatialNode as SpatialNodeType, NodeKind } from './types';
 import { PlanetNode, PlanetRefsContext, RepulsionOffsetsContext, OrbitRepulsion, NODE_COLORS, planetRadius } from './components/SpatialNode';
 
@@ -122,6 +124,22 @@ function CameraTravel({ targetId, planetRefs, controlsRef, targetRadius }: {
   return null;
 }
 
+// Garde la profondeur de champ mise au point sur la cible d'OrbitControls en permanence — le
+// système qu'on regarde reste net, tout le reste (avant et arrière-plan) se floute doucement,
+// ce qui vend la sensation de volume 3D bien plus qu'un simple brouillard de distance.
+function DofFocusSync({ dofRef, controlsRef }: {
+  dofRef: React.RefObject<DepthOfFieldEffect | null>;
+  controlsRef: React.RefObject<OrbitControlsImpl | null>;
+}) {
+  useFrame(() => {
+    const dof = dofRef.current;
+    const controls = controlsRef.current;
+    if (!dof || !controls) return;
+    dof.target = controls.target;
+  });
+  return null;
+}
+
 const PLACEHOLDER_IMG = (hue: number) =>
   `data:image/svg+xml;utf8,${encodeURIComponent(
     `<svg xmlns='http://www.w3.org/2000/svg' width='200' height='200'><rect width='200' height='200' fill='hsl(${hue},65%,50%)'/><circle cx='100' cy='100' r='55' fill='white' fill-opacity='0.25'/></svg>`
@@ -213,6 +231,7 @@ export default function App() {
   // parcourir l'arbre ne doit pas, à lui seul, faire apparaître/disparaître des planètes.
   const [sidebarExpandedIds, setSidebarExpandedIds] = useState<Set<string>>(new Set());
   const controlsRef = useRef<OrbitControlsImpl | null>(null);
+  const dofRef = useRef<DepthOfFieldEffect | null>(null);
   const planetRefs = useRef<Map<string, Group>>(new Map()).current;
   const repulsionOffsets = useRef<Map<string, Vector3>>(new Map()).current;
 
@@ -678,6 +697,14 @@ img{max-width:100vw;max-height:100vh;object-fit:contain}</style></head>
           autoRotate={!selectedNode && !leafNode}
           autoRotateSpeed={0.35}
         />
+
+        {/* Profondeur de champ — le système regardé reste net, avant/arrière-plan se floute
+            très légèrement : un soupçon de volume 3D, jamais au détriment de la lisibilité
+            des labels ni du champ étoilé (qui doit rester ponctuel, pas un bokeh géant). */}
+        <EffectComposer multisampling={0}>
+          <DepthOfField ref={dofRef} focalLength={0.01} bokehScale={1.6} height={720} />
+        </EffectComposer>
+        <DofFocusSync dofRef={dofRef} controlsRef={controlsRef} />
       </Canvas>
 
       {/* Prévisualisation image — carte compacte, pas de plein écran : on garde le contexte visible */}

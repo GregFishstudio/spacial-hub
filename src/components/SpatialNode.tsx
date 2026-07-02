@@ -102,6 +102,13 @@ export function PlanetNode({
   // selon l'id pour un mouvement moins mécanique, plus "vivant".
   const orbitSpeed = isRoot ? 0 : (0.22 / Math.sqrt(orbitRadius)) * (0.7 + seed * 0.6) * (seed > 0.5 ? 1 : -1);
   const yJitter = (seed - 0.5) * 0.7;
+  // Inclinaison du plan d'orbite — sans elle, toutes les planètes d'un même parent resteraient
+  // sur un disque plat en Y quel que soit leur éloignement caméra. Chaque enfant incline son
+  // orbite autour de l'axe X d'un angle stable (jusqu'à ~40°), ce qui répartit la scène dans un
+  // vrai volume 3D (profondeur ET altitude) plutôt qu'un anneau horizontal vu de biais.
+  const inclination = (hashFrac(node.id + 'incl') - 0.5) * 1.4;
+  const cosIncl = Math.cos(inclination);
+  const sinIncl = Math.sin(inclination);
   // Vitesse de rotation propre (spin sur son axe) — discrète, juste assez pour que la scène
   // ne paraisse jamais figée même quand rien n'orbite (ex: la racine).
   const spinSpeed = 0.06 + seed * 0.08;
@@ -119,10 +126,16 @@ export function PlanetNode({
       );
     } else {
       const angle = phase + t * orbitSpeed;
+      const baseX = Math.cos(angle) * orbitRadius;
+      const baseZ = Math.sin(angle) * orbitRadius;
+      // Rotation du cercle d'orbite autour de l'axe X par `inclination` — le X reste inchangé,
+      // Y/Z se répartissent selon l'angle d'inclinaison propre à ce noeud.
+      const inclY = baseZ * sinIncl;
+      const inclZ = baseZ * cosIncl;
       groupRef.current.position.set(
-        Math.cos(angle) * orbitRadius + (offset?.x ?? 0),
-        yJitter + (offset?.y ?? 0) * 0.3,
-        Math.sin(angle) * orbitRadius + (offset?.z ?? 0)
+        baseX + (offset?.x ?? 0),
+        inclY + yJitter + (offset?.y ?? 0),
+        inclZ + (offset?.z ?? 0)
       );
     }
     if (meshRef.current) meshRef.current.rotation.y = t * spinSpeed;
@@ -225,9 +238,12 @@ export function PlanetNode({
         const related = isPathActive && (!relatedIds || relatedIds.has(childId));
         const ringColor = exact ? RING_GLOW_CYAN : related ? RING_GLOW_ORANGE : '#1a2d45';
         const ringOpacity = exact ? 0.9 : related ? 0.55 : 0.18;
+        // Même inclinaison que celle calculée dans PlanetNode pour cet enfant — l'anneau visuel
+        // doit épouser le plan d'orbite réel, sinon la planète semblerait s'en écarter.
+        const childInclination = (hashFrac(childId + 'incl') - 0.5) * 1.4;
         return (
           <group key={childId}>
-            <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <mesh rotation={[Math.PI / 2 + childInclination, 0, 0]}>
               <ringGeometry args={[childOrbitRadius - 0.012, childOrbitRadius + 0.012, 96]} />
               <meshBasicMaterial color={ringColor} transparent opacity={ringOpacity} side={DoubleSide} />
             </mesh>
