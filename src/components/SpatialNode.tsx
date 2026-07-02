@@ -1,24 +1,9 @@
-import { useRef, useMemo, useState } from 'react';
-import { useFrame, useThree } from '@react-three/fiber';
-import { Text, Line, Billboard, Image as DreiImage, RoundedBox } from '@react-three/drei';
-import { Vector3 } from 'three';
-import type { Group, Mesh, BufferGeometry, MeshStandardMaterial } from 'three';
+import { createContext, useContext, useEffect, useMemo, useRef, useState } from 'react';
+import { useFrame } from '@react-three/fiber';
+import { Text, Billboard, RoundedBox } from '@react-three/drei';
+import { DoubleSide, Vector3 } from 'three';
+import type { Group, Mesh } from 'three';
 import type { SpatialNode as SpatialNodeType, NodeKind } from '../types';
-
-interface Props {
-  node: SpatialNodeType;
-  parentPosition: [number, number, number] | null;
-  isSelected: boolean;
-  /** true si ce noeud précis est survolé (indépendamment de la sélection cliquée) */
-  isHovered: boolean;
-  isExpanded: boolean;
-  /** true si un noeud est actuellement actif (sélectionné OU survolé quelque part dans la scène) */
-  isPathActive: boolean;
-  /** true si ce noeud fait partie de la chaîne ancêtres/descendants du noeud actif */
-  isRelated: boolean;
-  onSelect: (node: SpatialNodeType) => void;
-  onHover: (node: SpatialNodeType | null) => void;
-}
 
 export const NODE_COLORS: Record<NodeKind, string> = {
   folder: '#00bcd4',
@@ -27,21 +12,30 @@ export const NODE_COLORS: Record<NodeKind, string> = {
   image: '#e0a030',
 };
 
-// Chemin actif dans l'arborescence — le noeud cliqué et tous ses ancêtres/descendants
-// basculent en rouge foncé pour distinguer d'un coup d'oeil la branche en cours d'exploration.
+// Chemin actif : le noeud sélectionné et toute sa branche (ancêtres + descendants) passent
+// en rouge foncé pour distinguer d'un coup d'oeil la branche en cours d'exploration.
 const ACTIVE_PATH_COLOR = '#8b1a1a';
 const RELATED_PATH_COLOR = '#5c1414';
-// Fil lumineux des connexions : le segment qui touche directement le noeud actif/survolé
-// s'illumine en cyan vif, le reste du chemin (ancêtres/descendants) en orange.
-const LINE_GLOW_CYAN = '#00e5ff';
-const LINE_GLOW_ORANGE = '#ff9800';
+// Anneaux d'orbite : le segment qui mène directement au noeud actif/survolé s'illumine en cyan,
+// le reste du chemin actif (ancêtres/descendants) en orange, tout le reste reste discret.
+const RING_GLOW_CYAN = '#00e5ff';
+const RING_GLOW_ORANGE = '#ff9800';
 
-// Phase pseudo-aléatoire stable par id — donne à chaque noeud une oscillation
-// désynchronisée de ses voisins, sans avoir à stocker d'état côté React.
-function hashPhase(id: string): number {
+// Registre des objets 3D vivants des planètes (id → Group), peuplé par chaque PlanetNode au montage.
+// Permet à la caméra de suivre la position MONDE réelle d'une planète en orbite (cf. CameraTravel),
+// sans avoir à faire remonter cette position via des re-renders React à chaque frame.
+export const PlanetRefsContext = createContext<Map<string, Group> | null>(null);
+
+// Registre des micro-corrections anti-collision (id → décalage courant), peuplé par
+// OrbitRepulsion et lu par chaque PlanetNode pour légèrement écarter deux orbites de branches
+// différentes qui se chevaucheraient sinon dans l'espace monde (les orbites sont calculées
+// localement à chaque parent, donc rien ne les empêche nativement de se croiser ailleurs).
+export const RepulsionOffsetsContext = createContext<Map<string, Vector3> | null>(null);
+
+function hashFrac(id: string): number {
   let h = 0;
   for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) | 0;
-  return ((Math.abs(h) % 1000) / 1000) * Math.PI * 2;
+  return (Math.abs(h) % 1000) / 1000;
 }
 
 function formatBytesShort(bytes: number): string {
@@ -53,63 +47,115 @@ function formatBytesShort(bytes: number): string {
   return `${value.toFixed(1)} ${units[i]}`;
 }
 
-export function SpatialNode({
-  node, parentPosition, isSelected, isHovered, isExpanded, isPathActive, isRelated, onSelect, onHover,
-}: Props) {
-  const groupRef = useRef<Group>(null);
-  const meshRef = useRef<Mesh<BufferGeometry, MeshStandardMaterial>>(null);
-  const [localHover, setLocalHover] = useState(false);
-  const active = localHover || isSelected;
-  const baseColor = NODE_COLORS[node.type];
-  const phase = useMemo(() => hashPhase(node.id), [node.id]);
-  const isFolder = node.type === 'folder';
-  const hasChildren = isFolder && node.childrenIds.length > 0;
-  // Glow discret pour les noeuds actifs et pour ceux liés au chemin actif (ancêtres/descendants)
-  const isGlowing = active || (isPathActive && isRelated && isFolder);
-  // Chemin actif : le noeud sélectionné et toute sa branche (ancêtres + descendants) passent
-  // en rouge foncé, pour repérer immédiatement le chemin en cours d'exploration dans la galaxie.
-  const pathColor = isSelected ? ACTIVE_PATH_COLOR : (isPathActive && isRelated) ? RELATED_PATH_COLOR : null;
-  const displayColor = pathColor ?? baseColor;
+// Rayon d'une planète — dossiers : échelle logarithmique sur le poids total en octets (ou le
+// nombre de fichiers si la taille n'est pas encore connue) ; machines : taille fixe modeste.
+// Les fichiers/images ne sont jamais rendus en 3D (cf. liste 2D terminale des dossiers-feuilles).
+export function planetRadius(node: SpatialNodeType): number {
+  if (node.type === 'machine') return 0.42;
+  const weight = node.size || node.fileCount || 0;
+  return Math.min(2.6, Math.max(0.42, 0.42 + Math.log10(weight + 1) * 0.26));
+}
 
-  // Dérive lente "galaxie vivante" — le noeud oscille doucement autour de sa position
-  // de mise en page ; les lignes de connexion restent, elles, ancrées (cf. rendu plus bas).
+// Écart garanti entre deux anneaux consécutifs — couvre le pire cas (deux planètes au rayon
+// maximum côte à côte) pour qu'aucune sous-planète ne puisse jamais chevaucher sa voisine ou
+// son parent, quelle que soit la taille réelle des dossiers.
+const MAX_PLANET_RADIUS = 2.6;
+const ORBIT_GAP = 1.3;
+const ORBIT_RING_STEP = MAX_PLANET_RADIUS * 2 + ORBIT_GAP;
+
+// Rayon d'orbite du i-ème enfant orbital autour d'un parent de rayon `parentR` — anneaux
+// concentriques façon système solaire, espacés assez largement pour ne jamais se toucher,
+// avec une légère variation stable par id pour éviter un alignement parfaitement mécanique.
+function orbitRadiusFor(parentR: number, childR: number, index: number, childId: string): number {
+  return parentR + childR + ORBIT_GAP + index * ORBIT_RING_STEP + hashFrac(childId) * 0.6;
+}
+
+interface PlanetNodeProps {
+  node: SpatialNodeType;
+  nodes: Map<string, SpatialNodeType>;
+  depth: number;
+  /** Rayon d'orbite autour du parent — 0 pour la racine, qui reste fixe au centre */
+  orbitRadius: number;
+  expandedIds: Set<string>;
+  selectedId: string | null;
+  hoveredId: string | null;
+  /** Ids en relation avec le noeud actif (lui + ancêtres + descendants) ; null = aucun noeud actif */
+  relatedIds: Set<string> | null;
+  onSelect: (node: SpatialNodeType) => void;
+  onHover: (node: SpatialNodeType | null) => void;
+}
+
+export function PlanetNode({
+  node, nodes, depth, orbitRadius, expandedIds, selectedId, hoveredId, relatedIds, onSelect, onHover,
+}: PlanetNodeProps) {
+  const groupRef = useRef<Group>(null);
+  const meshRef = useRef<Mesh>(null);
+  const planetRefs = useContext(PlanetRefsContext);
+  const repulsionOffsets = useContext(RepulsionOffsetsContext);
+  const [localHover, setLocalHover] = useState(false);
+
+  const isRoot = node.parentId === null;
+  const radius = useMemo(() => planetRadius(node), [node]);
+  const seed = useMemo(() => hashFrac(node.id), [node.id]);
+  const phase = seed * Math.PI * 2;
+  // Kepler-esque : plus l'orbite est large, plus la révolution est lente. Le sens alterne
+  // selon l'id pour un mouvement moins mécanique, plus "vivant".
+  const orbitSpeed = isRoot ? 0 : (0.22 / Math.sqrt(orbitRadius)) * (0.7 + seed * 0.6) * (seed > 0.5 ? 1 : -1);
+  const yJitter = (seed - 0.5) * 0.7;
+  // Vitesse de rotation propre (spin sur son axe) — discrète, juste assez pour que la scène
+  // ne paraisse jamais figée même quand rien n'orbite (ex: la racine).
+  const spinSpeed = 0.06 + seed * 0.08;
+
   useFrame((state) => {
     if (!groupRef.current) return;
     const t = state.clock.elapsedTime;
-    const dx = Math.cos(t * 0.35 + phase) * 0.06;
-    const dy = Math.sin(t * 0.5 + phase) * 0.08;
-    const dz = Math.sin(t * 0.3 + phase * 1.3) * 0.06;
-    groupRef.current.position.set(node.position[0] + dx, node.position[1] + dy, node.position[2] + dz);
-
-    if (meshRef.current && node.type === 'machine') {
-      const pulse = Math.sin(t * 2) * 0.5 + 0.5;
-      meshRef.current.material.emissiveIntensity = active ? 0.6 + pulse * 0.4 : 0.15 + pulse * 0.2;
+    const offset = repulsionOffsets?.get(node.id);
+    if (isRoot) {
+      // Respiration légère — la racine reste le centre stable du système, jamais totalement figée.
+      groupRef.current.position.set(
+        Math.sin(t * 0.15) * 0.12 + (offset?.x ?? 0),
+        Math.cos(t * 0.2) * 0.08 + (offset?.y ?? 0) * 0.3,
+        (offset?.z ?? 0)
+      );
+    } else {
+      const angle = phase + t * orbitSpeed;
+      groupRef.current.position.set(
+        Math.cos(angle) * orbitRadius + (offset?.x ?? 0),
+        yJitter + (offset?.y ?? 0) * 0.3,
+        Math.sin(angle) * orbitRadius + (offset?.z ?? 0)
+      );
     }
+    if (meshRef.current) meshRef.current.rotation.y = t * spinSpeed;
   });
 
-  const depthScale = node.depth === 0 ? 1.6 : isFolder ? 1.1 : 0.75;
-  // Les gros fichiers/images "pèsent" davantage à l'écran (échelle log, plafond bas pour
-  // que les fichiers d'un dossier ouvert restent un groupe compact et non un nuage chaotique).
-  // Les dossiers, eux, sont mis à l'échelle par leur poids total en octets — ainsi on repère
-  // d'un coup d'oeil quel dossier est le plus volumineux dans la scène.
-  const sizeScale =
-    node.type === 'file' || node.type === 'image'
-      ? Math.min(1.35, 1 + Math.log10((node.size ?? 0) + 1) / 16)
-      : isFolder
-        ? Math.min(2.1, 1 + Math.log10((node.size ?? 0) + 1) / 8)
-        : 1;
-  const scale = depthScale * sizeScale;
+  // Le parent d'une planète a besoin de connaître sa position MONDE réelle (caméra qui la suit,
+  // future navigation) — chaque planète s'enregistre donc dans le registre partagé au montage.
+  useEffect(() => {
+    if (!planetRefs || !groupRef.current) return;
+    const g = groupRef.current;
+    planetRefs.set(node.id, g);
+    return () => { if (planetRefs.get(node.id) === g) planetRefs.delete(node.id); };
+  }, [planetRefs, node.id]);
 
-  const labelOffsetY = (isFolder ? 0.95 : node.type === 'image' ? 1.05 : 0.75) * scale;
-  // Dossier fermé = "noyau" solide légèrement lumineux, signalant du contenu caché à explorer.
-  // Dossier ouvert = glow atténué, le contenu affiché fait déjà le travail visuel.
-  const emissiveIntensity = active
-    ? 0.65
-    : isFolder
-      ? (isExpanded ? 0.18 : hasChildren ? 0.4 : 0.15)
-      : isGlowing
-        ? 0.3
-        : node.type === 'machine' ? 0.2 : 0.06;
+  const isFolder = node.type === 'folder';
+  const isSelected = selectedId === node.id;
+  const isHovered = hoveredId === node.id;
+  const active = isSelected || isHovered || localHover;
+  const isRelated = !relatedIds || relatedIds.has(node.id);
+  const isPathActive = !!selectedId || !!hoveredId;
+  const pathColor = isSelected ? ACTIVE_PATH_COLOR : (isPathActive && isRelated) ? RELATED_PATH_COLOR : null;
+  const baseColor = NODE_COLORS[node.type];
+  const displayColor = pathColor ?? baseColor;
+
+  const orbitableChildren = useMemo(
+    () => node.childrenIds.filter((id) => {
+      const c = nodes.get(id);
+      return c && (c.type === 'folder' || c.type === 'machine');
+    }),
+    [node.childrenIds, nodes]
+  );
+  const isLeaf = isFolder && orbitableChildren.length === 0;
+  const isExpanded = expandedIds.has(node.id);
 
   const handleClick = (e: { stopPropagation: () => void }) => { e.stopPropagation(); onSelect(node); };
   const handleOver = (e: { stopPropagation: () => void }) => {
@@ -124,91 +170,151 @@ export function SpatialNode({
     document.body.style.cursor = 'auto';
   };
 
-  // Dossiers : titre toujours visible (repères de navigation dans la galaxie).
-  // Fichiers/images : titre uniquement au survol ou à la sélection (évite le "spaghetti" de texte).
+  const emissiveIntensity = active ? 0.75 : pathColor ? 0.4 : node.type === 'machine' ? 0.3 : 0.18;
+  // Dossiers toujours nommés (repères de navigation) ; machines uniquement au survol/sélection
+  // pour ne pas surcharger la scène de petits satellites étiquetés en permanence.
   const showLabel = isFolder || active;
 
   return (
-    <group>
-      <group ref={groupRef} position={node.position}>
-        {/* Géométrie du noeud — dépend du type */}
-        {node.type === 'image' && node.thumbnailUrl ? (
-          // Cadre 2D plat, toujours face caméra — évite les vignettes qui flottent
-          // avec une orientation aléatoire et masquent les lignes de connexion.
-          <Billboard>
-            <group scale={scale} onClick={handleClick} onPointerOver={handleOver} onPointerOut={handleOut}>
-              <RoundedBox args={[1.3, 1.3, 0.04]} radius={0.06} smoothness={4} position={[0, 0, -0.03]}>
-                <meshStandardMaterial color="#0a1420" emissive={displayColor} emissiveIntensity={active ? 0.35 : 0.1} roughness={0.5} metalness={0.2} />
-              </RoundedBox>
-              <DreiImage url={node.thumbnailUrl} transparent scale={[1.1, 1.1] as unknown as number} />
-              {active && (
-                <mesh position={[0, 0, -0.01]}>
-                  <planeGeometry args={[1.35, 1.35]} />
-                  <meshBasicMaterial color={isSelected ? ACTIVE_PATH_COLOR : '#ffffff'} transparent opacity={0.25} />
-                </mesh>
-              )}
-            </group>
-          </Billboard>
-        ) : isFolder ? (
-          <group scale={scale} onClick={handleClick} onPointerOver={handleOver} onPointerOut={handleOut}>
-            {/* Corps du dossier — un clic bascule ouvert/fermé (cf. handleSelect dans App.tsx) */}
-            <RoundedBox args={[1, 0.68, 0.18]} radius={0.07} smoothness={4}>
-              <meshStandardMaterial color={displayColor} emissive={displayColor} emissiveIntensity={emissiveIntensity} roughness={0.25} metalness={0.35} />
-            </RoundedBox>
-            {/* Languette du dossier — relevée quand ouvert, à plat quand fermé */}
-            <mesh position={[-0.22, 0.4, 0]} rotation={[isExpanded ? -0.35 : 0, 0, 0]}>
-              <boxGeometry args={[0.45, 0.14, 0.16]} />
-              <meshStandardMaterial color={displayColor} emissive={displayColor} emissiveIntensity={emissiveIntensity} roughness={0.25} metalness={0.35} />
-            </mesh>
-            {/* Noyau interne — visible seulement fermé, signale visuellement "du contenu est caché ici" */}
-            {!isExpanded && hasChildren && (
-              <mesh position={[0, 0, 0.02]}>
-                <sphereGeometry args={[0.22, 16, 16]} />
-                <meshStandardMaterial color="#ffffff" emissive={displayColor} emissiveIntensity={0.8} transparent opacity={0.55} roughness={0.3} />
-              </mesh>
-            )}
-            {/* Anneau discret indiquant un dossier ouvert avec du contenu affiché */}
-            {isExpanded && hasChildren && (
-              <mesh rotation={[Math.PI / 2, 0, 0]}>
-                <ringGeometry args={[0.72, 0.78, 32]} />
-                <meshBasicMaterial color={displayColor} transparent opacity={0.35} />
-              </mesh>
-            )}
-          </group>
-        ) : (
-          <mesh ref={meshRef} scale={scale} onClick={handleClick} onPointerOver={handleOver} onPointerOut={handleOut}>
-            {node.type === 'machine' ? <octahedronGeometry args={[0.55]} /> : <boxGeometry args={[0.5, 0.5, 0.5]} />}
-            <meshStandardMaterial color={displayColor} emissive={displayColor} emissiveIntensity={emissiveIntensity} roughness={0.2} metalness={0.4} />
-          </mesh>
-        )}
-
-        {/* Label — dossiers toujours nommés (repères de navigation), fichiers/images uniquement
-            au survol ou à la sélection. Plaque de fond opaque + texte blanc pour rester lisible
-            par-dessus le fond étoilé, quelle que soit la couleur du noeud en arrière-plan. */}
-        {showLabel && (
-          <Billboard position={[0, labelOffsetY, 0]}>
-            <LabelPlate
-              title={node.title}
-              subtitle={isFolder && (node.size ?? 0) > 0 ? formatBytesShort(node.size ?? 0) : undefined}
-              fontSize={node.depth === 0 ? 0.46 : isFolder ? 0.36 : 0.32}
-              accentColor={displayColor}
-            />
-          </Billboard>
-        )}
-      </group>
-
-      {/* Connexion vers le parent — ancrée aux positions de mise en page (pas d'oscillation)
-          pour garder la structure lisible pendant que les noeuds dérivent doucement */}
-      {parentPosition && (
-        <ConnectionLine
-          points={[node.position, parentPosition]}
-          isExactActive={isSelected || isHovered}
-          isRelated={isRelated}
-          isPathActive={isPathActive}
-        />
+    <group ref={groupRef}>
+      {node.type === 'machine' ? (
+        <mesh ref={meshRef} onClick={handleClick} onPointerOver={handleOver} onPointerOut={handleOut}>
+          <octahedronGeometry args={[radius, 1]} />
+          <meshStandardMaterial color={displayColor} emissive={displayColor} emissiveIntensity={emissiveIntensity} roughness={0.3} metalness={0.5} />
+        </mesh>
+      ) : (
+        <mesh ref={meshRef} onClick={handleClick} onPointerOver={handleOver} onPointerOut={handleOut}>
+          <sphereGeometry args={[radius, 40, 28]} />
+          <meshStandardMaterial color={displayColor} emissive={displayColor} emissiveIntensity={emissiveIntensity} roughness={0.4} metalness={0.25} />
+        </mesh>
       )}
+
+      {/* Anneau à la Saturne — signale un dossier fermé qui contient encore des sous-planètes */}
+      {isFolder && !isExpanded && orbitableChildren.length > 0 && (
+        <mesh rotation={[Math.PI / 2.5, 0.3, 0]}>
+          <ringGeometry args={[radius * 1.4, radius * 1.65, 48]} />
+          <meshBasicMaterial color={displayColor} transparent opacity={0.55} side={DoubleSide} />
+        </mesh>
+      )}
+
+      {/* Noyau — signale un dossier-feuille (uniquement des fichiers) : clic → liste 2D terminale */}
+      {isLeaf && (
+        <mesh>
+          <sphereGeometry args={[radius * 0.5, 16, 16]} />
+          <meshStandardMaterial color="#ffffff" emissive={displayColor} emissiveIntensity={0.9} transparent opacity={0.6} roughness={0.3} />
+        </mesh>
+      )}
+
+      {showLabel && (
+        <Billboard position={[0, radius + 0.45, 0]}>
+          <LabelPlate
+            title={node.title}
+            subtitle={isFolder && (node.size ?? 0) > 0 ? formatBytesShort(node.size ?? 0) : undefined}
+            fontSize={depth === 0 ? 0.46 : isFolder ? 0.34 : 0.28}
+            accentColor={displayColor}
+          />
+        </Billboard>
+      )}
+
+      {/* Orbites + sous-planètes — uniquement si le dossier est ouvert (divulgation progressive) */}
+      {isFolder && isExpanded && orbitableChildren.map((childId, i) => {
+        const child = nodes.get(childId);
+        if (!child) return null;
+        const childOrbitRadius = orbitRadiusFor(radius, planetRadius(child), i, childId);
+        const exact = childId === selectedId || childId === hoveredId;
+        const related = isPathActive && (!relatedIds || relatedIds.has(childId));
+        const ringColor = exact ? RING_GLOW_CYAN : related ? RING_GLOW_ORANGE : '#1a2d45';
+        const ringOpacity = exact ? 0.9 : related ? 0.55 : 0.18;
+        return (
+          <group key={childId}>
+            <mesh rotation={[Math.PI / 2, 0, 0]}>
+              <ringGeometry args={[childOrbitRadius - 0.012, childOrbitRadius + 0.012, 96]} />
+              <meshBasicMaterial color={ringColor} transparent opacity={ringOpacity} side={DoubleSide} />
+            </mesh>
+            <PlanetNode
+              node={child}
+              nodes={nodes}
+              depth={depth + 1}
+              orbitRadius={childOrbitRadius}
+              expandedIds={expandedIds}
+              selectedId={selectedId}
+              hoveredId={hoveredId}
+              relatedIds={relatedIds}
+              onSelect={onSelect}
+              onHover={onHover}
+            />
+          </group>
+        );
+      })}
     </group>
   );
+}
+
+// Répulsion douce entre planètes — corrige les micro-collisions entre orbites de branches
+// différentes (chaque orbite n'est calculée que par rapport à SON parent, rien n'empêche
+// nativement deux branches distinctes de se croiser ailleurs dans l'espace monde). Tourne une
+// fois par frame sur l'ensemble des planètes montées : O(n²) mais n reste petit (seules les
+// planètes actuellement visibles/ouvertes sont enregistrées).
+export function OrbitRepulsion({ nodes, planetRefs, offsets }: {
+  nodes: Map<string, SpatialNodeType>;
+  planetRefs: Map<string, Group>;
+  offsets: Map<string, Vector3>;
+}) {
+  const PADDING = 0.6;
+  const posA = useMemo(() => new Vector3(), []);
+  const posB = useMemo(() => new Vector3(), []);
+  const dir = useMemo(() => new Vector3(), []);
+  const worldPositions = useMemo(() => new Map<string, Vector3>(), []);
+  const push = useMemo(() => new Map<string, Vector3>(), []);
+
+  useFrame(() => {
+    const ids = Array.from(planetRefs.keys());
+    worldPositions.clear();
+    ids.forEach((id) => {
+      const obj = planetRefs.get(id);
+      if (!obj) return;
+      const p = new Vector3();
+      obj.getWorldPosition(p);
+      worldPositions.set(id, p);
+    });
+    push.clear();
+    ids.forEach((id) => push.set(id, new Vector3()));
+
+    for (let i = 0; i < ids.length; i++) {
+      const idA = ids[i];
+      const nodeA = nodes.get(idA);
+      const wpA = worldPositions.get(idA);
+      if (!nodeA || !wpA) continue;
+      for (let j = i + 1; j < ids.length; j++) {
+        const idB = ids[j];
+        // Deux planètes reliées par une relation parent/enfant partagent déjà un espacement
+        // garanti (cf. orbitRadiusFor) — inutile de leur appliquer une répulsion en plus.
+        if (nodeA.parentId === idB || nodes.get(idB)?.parentId === idA) continue;
+        const nodeB = nodes.get(idB);
+        const wpB = worldPositions.get(idB);
+        if (!nodeB || !wpB) continue;
+        posA.copy(wpA);
+        posB.copy(wpB);
+        const dist = posA.distanceTo(posB);
+        const minDist = planetRadius(nodeA) + planetRadius(nodeB) + PADDING;
+        if (dist < minDist && dist > 0.0001) {
+          const overlap = minDist - dist;
+          dir.copy(posA).sub(posB).normalize();
+          push.get(idA)!.addScaledVector(dir, overlap * 0.5);
+          push.get(idB)!.addScaledVector(dir, -overlap * 0.5);
+        }
+      }
+    }
+
+    ids.forEach((id) => {
+      const target = push.get(id)!;
+      const current = offsets.get(id) ?? new Vector3();
+      current.lerp(target, 0.15);
+      offsets.set(id, current);
+    });
+  });
+
+  return null;
 }
 
 // Plaque de fond haute-lisibilité pour les labels 3D : fond opaque bleu nuit + texte blanc pur
@@ -229,8 +335,8 @@ function LabelPlate({ title, subtitle, fontSize, accentColor }: {
 
   return (
     <group>
-      <RoundedBox args={[plateWidth, plateHeight, 0.03]} radius={0.06} smoothness={2} position={[0, 0, -0.02]}>
-        <meshBasicMaterial color="#050b16" transparent opacity={0.88} />
+      <RoundedBox args={[plateWidth, plateHeight, 0.03]} radius={0.08} smoothness={3} position={[0, 0, -0.02]}>
+        <meshBasicMaterial color="#0a0e17" transparent opacity={0.8} />
       </RoundedBox>
       <mesh position={[0, plateHeight / 2 - 0.02, -0.015]}>
         <planeGeometry args={[plateWidth, 0.045]} />
@@ -244,7 +350,7 @@ function LabelPlate({ title, subtitle, fontSize, accentColor }: {
         anchorY="middle"
         maxWidth={plateWidth - 0.3}
         outlineWidth={fontSize * 0.05}
-        outlineColor="#050b16"
+        outlineColor="#0a0e17"
       >
         {title}
       </Text>
@@ -260,53 +366,5 @@ function LabelPlate({ title, subtitle, fontSize, accentColor }: {
         </Text>
       )}
     </group>
-  );
-}
-
-// Ligne de connexion parent → enfant. Le segment touchant directement le noeud actif/survolé
-// s'illumine en cyan (avec halo), le reste du chemin actif (ancêtres/descendants) en orange,
-// et tout le reste retombe à 10% d'opacité dès qu'un chemin est actif ailleurs dans la scène.
-function ConnectionLine({ points, isExactActive, isRelated, isPathActive }: {
-  points: [[number, number, number], [number, number, number]];
-  isExactActive: boolean;
-  isRelated: boolean;
-  isPathActive: boolean;
-}) {
-  const lineRef = useRef<{ material?: { opacity: number } } | null>(null);
-  const { camera } = useThree();
-  const midpoint = useMemo(
-    () => new Vector3((points[0][0] + points[1][0]) / 2, (points[0][1] + points[1][1]) / 2, (points[0][2] + points[1][2]) / 2),
-    [points]
-  );
-
-  const isOnPath = isPathActive && isRelated && !isExactActive;
-
-  useFrame(() => {
-    const mat = lineRef.current?.material;
-    if (!mat) return;
-    const dist = camera.position.distanceTo(midpoint);
-    const distanceFade = Math.max(0.12, 1 - dist / 70);
-    const target = isExactActive ? 1 : isOnPath ? 0.9 : isPathActive ? 0.1 : distanceFade;
-    mat.opacity += (target - mat.opacity) * 0.15;
-  });
-
-  const color = isExactActive ? LINE_GLOW_CYAN : isOnPath ? LINE_GLOW_ORANGE : '#1a2d45';
-  const lineWidth = isExactActive ? 3 : isOnPath ? 2 : 1;
-
-  return (
-    <>
-      {/* Halo — ligne plus large et translucide derrière la ligne nette, simule un glow */}
-      {(isExactActive || isOnPath) && (
-        <Line points={points} color={color} lineWidth={lineWidth + 5} transparent opacity={0.22} />
-      )}
-      <Line
-        ref={lineRef as never}
-        points={points}
-        color={color}
-        lineWidth={lineWidth}
-        transparent
-        opacity={0.5}
-      />
-    </>
   );
 }

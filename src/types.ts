@@ -6,7 +6,7 @@ export interface SpatialNode {
   type: NodeKind;
   parentId: string | null;
   childrenIds: string[];
-  position: [number, number, number];
+  /** Profondeur dans l'arborescence — racine = 0. Recalculée après chaque chargement. */
   depth: number;
   thumbnailUrl?: string;
   /** Taille en octets — fichier lui-même, ou somme récursive pour un dossier */
@@ -18,5 +18,3 @@ export interface SpatialNode {
   /** Handle FS réel — permet la lecture différée (aperçu, ouverture) ; absent en mode démo */
   handle?: FileSystemFileHandle;
 }
-
-export type LayoutMode = 'galaxy' | 'grid' | 'sphere';
