@@ -1,0 +1,352 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8" />
+<title>Spatial Hub — Pitch Deck</title>
+<style>
+  :root {
+    --bg: #060b14;
+    --bg-panel: rgba(255,255,255,0.03);
+    --border: #1a2d45;
+    --cyan: #00bcd4;
+    --cyan-dim: #7799bb;
+    --text: #c0d0e0;
+    --text-dim: #8095ab;
+    --text-faint: #4a5d75;
+    --green: #8bc34a;
+    --orange: #e0a030;
+    --red: #ff5722;
+    --purple: #8e24aa;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; background: var(--bg); }
+  body { font-family: "Segoe UI", system-ui, sans-serif; color: var(--text); }
+
+  .slide {
+    width: 1280px;
+    height: 720px;
+    position: relative;
+    overflow: hidden;
+    padding: 64px 80px;
+    background: var(--bg);
+    page-break-after: always;
+    break-after: page;
+    display: flex;
+    flex-direction: column;
+  }
+  .slide:last-child { page-break-after: auto; break-after: auto; }
+
+  .slide::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background:
+      radial-gradient(circle at 15% 20%, rgba(0,188,212,0.10), transparent 40%),
+      radial-gradient(circle at 85% 80%, rgba(142,36,170,0.10), transparent 40%);
+    pointer-events: none;
+  }
+
+  .kicker {
+    font-size: 12px;
+    letter-spacing: 3px;
+    color: var(--cyan);
+    font-weight: 700;
+    margin-bottom: 18px;
+    text-transform: uppercase;
+  }
+  h1.big { font-size: 52px; color: white; font-weight: 800; margin: 0 0 20px; letter-spacing: -0.5px; line-height: 1.15; }
+  h1.big .accent { color: var(--cyan); }
+  h2.title { font-size: 36px; color: white; font-weight: 800; margin: 0 0 28px; }
+  p.lede { font-size: 19px; color: var(--cyan-dim); max-width: 780px; margin: 0 0 10px; line-height: 1.5; }
+  .slide-number { position: absolute; bottom: 28px; right: 40px; font-size: 11px; color: var(--text-faint); letter-spacing: 1px; }
+  .brand-mark { position: absolute; bottom: 28px; left: 40px; font-size: 11px; color: var(--text-faint); letter-spacing: 2px; font-weight: 700; }
+
+  /* Slide 1 — Title */
+  #s1 { align-items: center; justify-content: center; text-align: center; }
+  #s1 img.logo { width: 88px; height: 88px; margin-bottom: 28px; }
+  #s1 h1 { font-size: 58px; color: white; font-weight: 800; letter-spacing: 4px; margin: 0 0 18px; }
+  #s1 h1 .accent { color: var(--cyan); }
+  #s1 .tagline { font-size: 22px; color: var(--cyan-dim); margin-bottom: 40px; }
+  #s1 .footer-line { font-size: 14px; color: var(--text-faint); letter-spacing: 1px; }
+  #s1 .eyebrow-badge {
+    display: inline-block; font-size: 11px; letter-spacing: 2px; color: var(--cyan);
+    border: 1px solid #1a3a50; background: rgba(0,188,212,0.08); padding: 6px 16px;
+    border-radius: 20px; margin-bottom: 30px;
+  }
+
+  /* Two-column layout */
+  .cols { display: flex; gap: 40px; flex: 1; align-items: stretch; }
+  .col { flex: 1; }
+  .panel {
+    background: var(--bg-panel); border: 1px solid var(--border); border-radius: 12px;
+    padding: 26px 28px; height: 100%;
+  }
+  .panel h3 { margin: 0 0 12px; font-size: 19px; }
+  .panel.problem h3 { color: var(--red); }
+  .panel.solution h3 { color: var(--cyan); }
+  .panel p { font-size: 15px; color: var(--text-dim); line-height: 1.6; margin: 0; }
+
+  /* Bullet list */
+  ul.bullets { list-style: none; padding: 0; margin: 0; }
+  ul.bullets li {
+    font-size: 17px; color: var(--text); padding: 12px 0 12px 30px; position: relative;
+    border-bottom: 1px solid var(--border);
+  }
+  ul.bullets li:last-child { border-bottom: none; }
+  ul.bullets li::before {
+    content: '';
+    position: absolute; left: 0; top: 20px;
+    width: 9px; height: 9px; border-radius: 2px; background: var(--cyan);
+  }
+  ul.bullets li strong { color: white; }
+
+  /* Feature grid */
+  .fgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; flex: 1; }
+  .fcard { background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px; padding: 22px; }
+  .fcard .dot { width: 10px; height: 10px; border-radius: 3px; display: inline-block; margin-bottom: 12px; }
+  .fcard h4 { font-size: 15px; margin: 0 0 8px; color: white; }
+  .fcard p { font-size: 12.5px; color: var(--text-dim); margin: 0; line-height: 1.5; }
+
+  /* Screenshot slides */
+  .shot-frame {
+    flex: 1; border: 1px solid var(--border); border-radius: 12px; overflow: hidden;
+    display: flex; align-items: center; justify-content: center; background: #04080f;
+    box-shadow: 0 30px 60px -20px rgba(0,188,212,0.15);
+  }
+  .shot-frame img { width: 100%; display: block; }
+  .shot-row { display: flex; gap: 20px; flex: 1; }
+  .shot-row .shot-frame { flex: 1; }
+  figcaption.cap { font-size: 13px; color: var(--text-dim); text-align: center; margin-top: 12px; }
+
+  /* Timeline (roadmap) */
+  .roadmap { display: flex; gap: 18px; flex: 1; }
+  .rstep { flex: 1; border-radius: 10px; padding: 22px 18px; border: 1px solid var(--border); background: var(--bg-panel); position: relative; }
+  .rstep .tag { font-size: 10px; letter-spacing: 1.5px; font-weight: 700; margin-bottom: 10px; display: block; }
+  .rstep.done .tag { color: var(--cyan); }
+  .rstep.next .tag { color: var(--orange); }
+  .rstep.future .tag { color: var(--text-faint); }
+  .rstep h4 { font-size: 15px; color: white; margin: 0 0 8px; }
+  .rstep p { font-size: 12.5px; color: var(--text-dim); margin: 0; line-height: 1.5; }
+
+  /* Comparison table */
+  table.compare { width: 100%; border-collapse: collapse; flex: 1; }
+  table.compare th { text-align: left; font-size: 13px; letter-spacing: 1px; color: var(--text-faint); padding: 10px 16px; border-bottom: 1px solid var(--border); }
+  table.compare td { font-size: 15px; color: var(--text-dim); padding: 16px; border-bottom: 1px solid var(--border); vertical-align: top; }
+  table.compare tr td:first-child { color: white; font-weight: 600; width: 22%; }
+  table.compare td.yes { color: var(--cyan); }
+
+  /* Founder slide */
+  .founder-row { display: flex; gap: 40px; align-items: center; flex: 1; }
+  .avatar { width: 140px; height: 140px; border-radius: 50%; background: linear-gradient(135deg, #005f70, #00bcd4); display: flex; align-items: center; justify-content: center; font-size: 48px; font-weight: 800; color: white; flex-shrink: 0; }
+  .founder-info h3 { font-size: 26px; color: white; margin: 0 0 6px; }
+  .founder-info .role { color: var(--cyan); font-size: 15px; margin-bottom: 16px; }
+  .founder-info p { font-size: 15px; color: var(--text-dim); max-width: 560px; line-height: 1.6; }
+
+  /* CTA / closing */
+  #slast { align-items: center; justify-content: center; text-align: center; }
+  #slast h2 { font-size: 40px; color: white; margin-bottom: 16px; }
+  #slast p.lede { max-width: 600px; margin: 0 auto 30px; }
+  .contact-box { display: inline-block; background: var(--bg-panel); border: 1px solid var(--border); border-radius: 10px; padding: 20px 40px; }
+  .contact-box a { color: var(--cyan); font-size: 18px; font-weight: 700; text-decoration: none; }
+</style>
+</head>
+<body>
+
+<!-- SLIDE 1 — Titre -->
+<section class="slide" id="s1">
+  <img class="logo" src="assets/logo.png" alt="" />
+  <span class="eyebrow-badge">MOTEUR DE SUPERVISION 3D — LOCAL FIRST</span>
+  <h1>SPATIAL <span class="accent">HUB</span></h1>
+  <p class="tagline">Explorez votre code comme une galaxie</p>
+  <p class="footer-line">Fish Studio · Pitch Deck · 2026</p>
+</section>
+
+<!-- SLIDE 2 — Problème -->
+<section class="slide" id="s2">
+  <span class="kicker">Le constat</span>
+  <h2 class="title">L'arborescence de fichiers ne raconte rien</h2>
+  <p class="lede">Un explorateur classique montre une liste. Il ne montre ni l'importance, ni la santé,
+    ni les relations entre les parties d'un projet.</p>
+  <div style="flex:1; display:flex; align-items:center;">
+    <ul class="bullets" style="width:100%;">
+      <li>Des arborescences <strong>plates</strong>, identiques quelle que soit la taille du projet</li>
+      <li>Impossible de voir en un coup d'œil ce qui est <strong>gros, ancien, dupliqué ou critique</strong></li>
+      <li>Onboarder un nouveau développeur sur un gros codebase prend <strong>des jours</strong></li>
+      <li>Les outils de métriques (git, lint, dépendances) restent <strong>séparés</strong>, jamais unifiés visuellement</li>
+    </ul>
+  </div>
+  <span class="brand-mark">SPATIAL HUB</span>
+  <span class="slide-number">02</span>
+</section>
+
+<!-- SLIDE 3 — Solution -->
+<section class="slide" id="s3">
+  <span class="kicker">La solution</span>
+  <h2 class="title">Transformer un dossier en univers 3D interactif</h2>
+  <div class="cols">
+    <div class="col">
+      <p class="lede">Chaque dossier devient une orbite, chaque fichier un nœud coloré par type et
+        dimensionné par poids. La structure du projet se comprend visuellement, en quelques secondes,
+        avant même d'ouvrir un fichier.</p>
+      <ul class="bullets" style="margin-top:20px;">
+        <li>100% local — <strong>aucune donnée envoyée</strong> sur un serveur</li>
+        <li>Fonctionne dans <strong>n'importe quel navigateur Chromium</strong></li>
+        <li>Produit fonctionnel <strong>aujourd'hui</strong>, pas un mockup</li>
+      </ul>
+    </div>
+    <div class="col shot-frame">
+      <img src="assets/galaxy-overview.png" alt="Vue galaxie de Spatial Hub" />
+    </div>
+  </div>
+  <span class="brand-mark">SPATIAL HUB</span>
+  <span class="slide-number">03</span>
+</section>
+
+<!-- SLIDE 4 — Fonctionnalités -->
+<section class="slide" id="s4">
+  <span class="kicker">Fonctionnalités</span>
+  <h2 class="title">Ce qui existe déjà, aujourd'hui</h2>
+  <div class="fgrid">
+    <div class="fcard"><span class="dot" style="background:#00bcd4"></span><h4>Scan 100% local</h4><p>File System Access API : votre code ne quitte jamais votre machine.</p></div>
+    <div class="fcard"><span class="dot" style="background:#8bc34a"></span><h4>3 dispositions spatiales</h4><p>Galaxie, grille ou sphère selon l'usage : exploration, comparaison, présentation.</p></div>
+    <div class="fcard"><span class="dot" style="background:#e0a030"></span><h4>Isolement de branche</h4><p>Cliquez un dossier pour masquer le reste et zoomer automatiquement dessus.</p></div>
+    <div class="fcard"><span class="dot" style="background:#ff5722"></span><h4>Métriques par nœud</h4><p>Taille, date de modification, nombre de fichiers agrégé — sans terminal.</p></div>
+    <div class="fcard"><span class="dot" style="background:#8e24aa"></span><h4>Aperçu & ouverture</h4><p>Prévisualisez un fichier texte ou une image, ou ouvrez-le directement.</p></div>
+    <div class="fcard"><span class="dot" style="background:#6688aa"></span><h4>Galaxie vivante</h4><p>Une légère physique d'oscillation donne une texture organique au projet.</p></div>
+  </div>
+  <span class="brand-mark">SPATIAL HUB</span>
+  <span class="slide-number">04</span>
+</section>
+
+<!-- SLIDE 5 — Captures -->
+<section class="slide" id="s5">
+  <span class="kicker">En images</span>
+  <h2 class="title">Le produit, pas une maquette</h2>
+  <div class="shot-row">
+    <div class="shot-frame"><img src="assets/isolate-branch.png" alt="Isolement de branche" /></div>
+    <div class="shot-frame"><img src="assets/image-preview.png" alt="Aperçu d'un fichier image" /></div>
+  </div>
+  <figcaption class="cap">Isolement de branche avec zoom caméra automatique — panneau de détail avec métriques et aperçu de fichier</figcaption>
+  <span class="brand-mark">SPATIAL HUB</span>
+  <span class="slide-number">05</span>
+</section>
+
+<!-- SLIDE 6 — Pourquoi différent -->
+<section class="slide" id="s6">
+  <span class="kicker">Différenciation</span>
+  <h2 class="title">Une interface de compréhension, pas un viewer</h2>
+  <table class="compare">
+    <tr><th>Critère</th><th>Outils existants</th><th>Spatial Hub</th></tr>
+    <tr><td>Format</td><td>Arborescences, dashboards séparés, graphes de dépendances</td><td class="yes">Un seul espace visuel unifié</td></tr>
+    <tr><td>Lecture</td><td>Analytique — il faut interpréter des listes et des chiffres</td><td class="yes">Perceptive — comme reconnaître un visage</td></tr>
+    <tr><td>Données</td><td>Souvent envoyées à un serveur tiers</td><td class="yes">100% local, local-first</td></tr>
+    <tr><td>Onboarding</td><td>Des jours pour comprendre un gros projet</td><td class="yes">Une intuition visuelle en quelques secondes</td></tr>
+  </table>
+  <span class="brand-mark">SPATIAL HUB</span>
+  <span class="slide-number">06</span>
+</section>
+
+<!-- SLIDE 7 — Vision -->
+<section class="slide" id="s7">
+  <span class="kicker">Vision</span>
+  <h2 class="title">Du fichier à la compréhension</h2>
+  <div style="flex:1; display:flex; align-items:center; justify-content:center;">
+    <p style="font-size:26px; color:white; font-weight:600; line-height:1.6; max-width:900px; text-align:center;">
+      Les dossiers très utilisés <span style="color:var(--cyan);">brillent</span> davantage.
+      Les gros fichiers <span style="color:var(--cyan);">pèsent</span> visuellement plus lourd.
+      Les fichiers récemment modifiés <span style="color:var(--cyan);">pulsent</span>.
+      Une recherche fait apparaître un <span style="color:var(--cyan);">chemin lumineux</span> jusqu'au fichier.
+    </p>
+  </div>
+  <span class="brand-mark">SPATIAL HUB</span>
+  <span class="slide-number">07</span>
+</section>
+
+<!-- SLIDE 8 — Roadmap -->
+<section class="slide" id="s8">
+  <span class="kicker">Trajectoire</span>
+  <h2 class="title">De l'explorateur au centre de supervision</h2>
+  <div class="roadmap">
+    <div class="rstep done"><span class="tag">DISPONIBLE</span><h4>Exploration spatiale</h4><p>Scan local, dispositions galaxie / grille / sphère, couleurs par type, légende.</p></div>
+    <div class="rstep done"><span class="tag">DISPONIBLE</span><h4>Interaction & lisibilité</h4><p>Isolement de branche, aperçu/ouverture de fichiers, oscillation vivante.</p></div>
+    <div class="rstep next"><span class="tag">PROCHAINE ÉTAPE</span><h4>Supervision de projet</h4><p>Intégration Git, couverture de tests, erreurs de lint, graphe de dépendances.</p></div>
+    <div class="rstep future"><span class="tag">À VENIR</span><h4>Recherche cognitive</h4><p>Recherche globale avec chemin lumineux, mise en avant des zones fragiles.</p></div>
+    <div class="rstep future"><span class="tag">VISION LONG TERME</span><h4>Couche IA</h4><p>Résumés de dossier, détection de duplication, meilleur point d'entrée suggéré.</p></div>
+  </div>
+  <span class="brand-mark">SPATIAL HUB</span>
+  <span class="slide-number">08</span>
+</section>
+
+<!-- SLIDE 9 — Marché / Cible -->
+<section class="slide" id="s9">
+  <span class="kicker">Marché & cible</span>
+  <h2 class="title">À qui s'adresse Spatial Hub ?</h2>
+  <div class="cols">
+    <div class="col panel solution">
+      <h3>Équipes de développement</h3>
+      <p>Onboarder plus vite sur un gros codebase, repérer visuellement la dette technique et les zones fragiles.</p>
+    </div>
+    <div class="col panel solution">
+      <h3>CTO / responsables techniques</h3>
+      <p>Une vue de supervision transverse sur plusieurs projets, sans dépendre d'un outil serveur tiers.</p>
+    </div>
+    <div class="col panel solution">
+      <h3>Investisseurs & partenaires</h3>
+      <p>Un produit fonctionnel dès aujourd'hui, une roadmap claire vers une couche de supervision assistée par IA.</p>
+    </div>
+  </div>
+  <span class="brand-mark">SPATIAL HUB</span>
+  <span class="slide-number">09</span>
+</section>
+
+<!-- SLIDE 10 — Modèle & Ask -->
+<section class="slide" id="s10">
+  <span class="kicker">Modèle & recherche</span>
+  <h2 class="title">Ce qu'on construit, ce qu'on cherche</h2>
+  <div class="cols">
+    <div class="col panel">
+      <h3 style="color:var(--cyan);">Modèle envisagé</h3>
+      <p>Outil local-first pour équipes techniques, avec une offre entreprise à venir pour la supervision
+        multi-projets et la couche IA (résumés, détection de duplication, points d'entrée recommandés).</p>
+    </div>
+    <div class="col panel">
+      <h3 style="color:var(--cyan);">Ce qu'on recherche</h3>
+      <p>Des équipes pilotes pour valider les cas d'usage réels, des partenaires techniques pour la couche
+        supervision (Git, tests, dépendances), et un financement seed pour accélérer la roadmap.</p>
+    </div>
+  </div>
+  <span class="brand-mark">SPATIAL HUB</span>
+  <span class="slide-number">10</span>
+</section>
+
+<!-- SLIDE 11 — Fondateur -->
+<section class="slide" id="s11">
+  <span class="kicker">Équipe</span>
+  <h2 class="title">Porté par Fish Studio</h2>
+  <div class="founder-row">
+    <div class="avatar">GS</div>
+    <div class="founder-info">
+      <h3>Gregory Schafer</h3>
+      <div class="role">Fondateur — Fish Studio</div>
+      <p>Conception et développement du produit, de l'idée initiale au moteur 3D fonctionnel.
+        Ouvert aux profils techniques et business pour accélérer la prochaine étape de la roadmap.</p>
+    </div>
+  </div>
+  <span class="brand-mark">SPATIAL HUB</span>
+  <span class="slide-number">11</span>
+</section>
+
+<!-- SLIDE 12 — Contact -->
+<section class="slide" id="slast">
+  <span class="eyebrow-badge">CONTACT</span>
+  <h2>Construisons cette couche de compréhension ensemble</h2>
+  <p class="lede">Équipes pilotes, partenaires techniques, investisseurs early-stage — parlons-en.</p>
+  <div class="contact-box">
+    <a href="mailto:info@fish-studio.ch">info@fish-studio.ch</a>
+  </div>
+  <span class="brand-mark">SPATIAL HUB</span>
+  <span class="slide-number">12</span>
+</section>
+
+</body>
+</html>

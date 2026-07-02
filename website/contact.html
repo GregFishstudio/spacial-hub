@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Contact — Spatial Hub</title>
+  <meta name="description" content="Contactez l'équipe Spatial Hub — clients pilotes, partenaires techniques, investisseurs." />
+  <link rel="icon" href="assets/logo.png" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="stars"></canvas>
+
+  <header class="site-header">
+    <nav class="site-nav">
+      <div class="brand"><img src="assets/logo.png" alt="" /> SPATIAL HUB</div>
+      <button class="nav-toggle" aria-label="Menu">☰</button>
+      <div class="nav-links">
+        <a href="index.html">Accueil</a>
+        <a href="vision.html">Vision</a>
+        <a href="contact.html" class="active nav-cta">Contact</a>
+      </div>
+    </nav>
+  </header>
+
+  <section class="hero" style="padding-top: 80px; padding-bottom: 40px;">
+    <span class="eyebrow">CONTACT</span>
+    <h1>Parlons de votre <span class="accent">projet</span></h1>
+    <p class="lede">
+      Que vous cherchiez un outil pour votre équipe, un partenariat technique ou une opportunité
+      d'investissement, laissez-nous un message — on répond personnellement.
+    </p>
+  </section>
+
+  <section>
+    <div class="contact-grid">
+      <div>
+        <h2 style="font-size: 20px;">À qui s'adresse Spatial Hub ?</h2>
+        <ul class="audience-list">
+          <li>
+            <strong>Équipes de développement</strong>
+            Onboarder plus vite sur un gros codebase, repérer visuellement la dette technique et les zones fragiles.
+          </li>
+          <li>
+            <strong>CTO / responsables techniques</strong>
+            Une vue de supervision transverse sur plusieurs projets, sans dépendre d'un outil serveur tiers.
+          </li>
+          <li>
+            <strong>Investisseurs & partenaires early-stage</strong>
+            Un produit fonctionnel dès aujourd'hui, une roadmap claire vers une couche de supervision assistée par IA.
+          </li>
+        </ul>
+      </div>
+
+      <form class="contact-form" action="mailto:info@fish-studio.ch" method="post" enctype="text/plain">
+        <label for="name">Nom</label>
+        <input type="text" id="name" name="Nom" required />
+
+        <label for="email">Email</label>
+        <input type="email" id="email" name="Email" required />
+
+        <label for="profile">Vous êtes</label>
+        <select id="profile" name="Profil">
+          <option>Développeur / équipe technique</option>
+          <option>CTO / décideur technique</option>
+          <option>Investisseur</option>
+          <option>Autre</option>
+        </select>
+
+        <label for="message">Message</label>
+        <textarea id="message" name="Message" required placeholder="Votre projet, votre besoin, ou votre question..."></textarea>
+
+        <button type="submit" class="btn btn-primary">Envoyer</button>
+      </form>
+    </div>
+  </section>
+
+  <footer>
+    <p>Spatial Hub — Moteur de supervision 3D, local first. © 2026</p>
+    <p>Contact direct : <a href="mailto:info@fish-studio.ch">info@fish-studio.ch</a></p>
+    <p><a href="index.html">Accueil</a> · <a href="vision.html">Vision</a> · <a href="contact.html">Contact</a></p>
+  </footer>
+
+  <script src="js/main.js"></script>
+</body>
+</html>

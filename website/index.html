@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Spatial Hub — Explorez votre code comme une galaxie</title>
+  <meta name="description" content="Spatial Hub transforme n'importe quel dossier de code en une galaxie 3D interactive, locale et sans backend." />
+  <link rel="icon" href="assets/logo.png" />
+  <link rel="stylesheet" href="css/style.css" />
+</head>
+<body>
+  <canvas id="stars"></canvas>
+
+  <header class="site-header">
+    <nav class="site-nav">
+      <div class="brand"><img src="assets/logo.png" alt="" /> SPATIAL HUB</div>
+      <button class="nav-toggle" aria-label="Menu">☰</button>
+      <div class="nav-links">
+        <a href="index.html" class="active">Accueil</a>
+        <a href="vision.html">Vision</a>
+        <a href="contact.html" class="nav-cta">Contact</a>
+      </div>
+    </nav>
+  </header>
+
+  <section class="hero">
+    <span class="eyebrow">MOTEUR DE SUPERVISION 3D — LOCAL FIRST</span>
+    <h1>Explorez votre code<br />comme une <span class="accent">galaxie</span></h1>
+    <p class="lede">
+      Spatial Hub transforme n'importe quel dossier — code, fichiers, médias — en un univers 3D interactif.
+      Aucune donnée n'est envoyée sur un serveur : tout se passe dans le navigateur.
+    </p>
+    <div class="cta-row">
+      <a href="contact.html" class="btn btn-primary">Demander une démo</a>
+      <a href="vision.html" class="btn btn-secondary">Découvrir la vision</a>
+    </div>
+    <div class="hero-shot">
+      <img src="assets/screenshots/galaxy-overview.png" alt="Capture d'écran de Spatial Hub — vue galaxie d'un projet" />
+    </div>
+  </section>
+
+  <section id="probleme">
+    <div class="section-head">
+      <span class="eyebrow">LE CONSTAT</span>
+      <h2>L'arborescence de fichiers ne raconte rien</h2>
+      <p>Un explorateur classique montre une liste. Il ne montre ni l'importance, ni la santé, ni les relations entre les parties d'un projet.</p>
+    </div>
+    <div class="split">
+      <div class="split-card problem">
+        <h3>Aujourd'hui</h3>
+        <p>Des arborescences plates, identiques quelle que soit la taille du projet. Impossible de voir en un coup d'œil ce qui est gros, ancien, dupliqué ou critique. Onboarder un nouveau développeur prend des jours.</p>
+      </div>
+      <div class="split-card solution">
+        <h3>Avec Spatial Hub</h3>
+        <p>Chaque dossier devient une orbite, chaque fichier un nœud coloré par type et dimensionné par poids. La structure du projet se comprend visuellement, en quelques secondes, avant même d'ouvrir un fichier.</p>
+      </div>
+    </div>
+  </section>
+
+  <section id="fonctionnalites">
+    <div class="section-head">
+      <span class="eyebrow">FONCTIONNALITÉS</span>
+      <h2>Ce qui existe déjà, aujourd'hui</h2>
+      <p>Pas un mockup — un produit fonctionnel, testé, qui tourne dans n'importe quel navigateur Chromium.</p>
+    </div>
+    <div class="grid">
+      <div class="card">
+        <span class="dot" style="background:#00bcd4"></span>
+        <h3>Scan 100% local</h3>
+        <p>File System Access API : votre code ne quitte jamais votre machine. Aucun serveur, aucun upload.</p>
+      </div>
+      <div class="card">
+        <span class="dot" style="background:#8bc34a"></span>
+        <h3>3 dispositions spatiales</h3>
+        <p>Galaxie, grille ou sphère — changez de vue selon que vous explorez, comparez ou présentez.</p>
+      </div>
+      <div class="card">
+        <span class="dot" style="background:#e0a030"></span>
+        <h3>Isolement de branche</h3>
+        <p>Cliquez un dossier pour masquer le reste du projet et zoomer automatiquement dessus.</p>
+      </div>
+      <div class="card">
+        <span class="dot" style="background:#ff5722"></span>
+        <h3>Métriques par nœud</h3>
+        <p>Taille, date de modification, nombre de fichiers agrégé — directement visible, sans terminal.</p>
+      </div>
+      <div class="card">
+        <span class="dot" style="background:#8e24aa"></span>
+        <h3>Aperçu & ouverture</h3>
+        <p>Prévisualisez un fichier texte ou une image, ou ouvrez-le directement depuis la vue 3D.</p>
+      </div>
+      <div class="card">
+        <span class="dot" style="background:#6688aa"></span>
+        <h3>Galaxie vivante</h3>
+        <p>Une légère physique d'oscillation donne au projet une texture organique, pas un diagramme figé.</p>
+      </div>
+    </div>
+    <div class="legend-row" style="margin-top: 40px;">
+      <span class="legend-item"><span class="dot" style="background:#00bcd4"></span>Dossier</span>
+      <span class="legend-item"><span class="dot" style="background:#8bc34a"></span>Fichier</span>
+      <span class="legend-item"><span class="dot" style="background:#e0a030"></span>Image</span>
+      <span class="legend-item"><span class="dot" style="background:#ff5722"></span>Machine / service</span>
+    </div>
+  </section>
+
+  <section id="captures">
+    <div class="section-head">
+      <span class="eyebrow">EN IMAGES</span>
+      <h2>Le produit, pas une maquette</h2>
+      <p>Captures prises directement sur le moteur 3D en fonctionnement.</p>
+    </div>
+    <div class="shots">
+      <figure class="shot">
+        <img src="assets/screenshots/galaxy-overview.png" alt="Vue d'ensemble en disposition galaxie" />
+        <figcaption>Vue d'ensemble — disposition galaxie, légende des types de nœuds.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="assets/screenshots/isolate-branch.png" alt="Isolement d'une branche du projet" />
+        <figcaption>Isolement de branche — le reste du projet s'efface, la caméra recadre.</figcaption>
+      </figure>
+      <figure class="shot">
+        <img src="assets/screenshots/image-preview.png" alt="Aperçu d'un fichier image sélectionné" />
+        <figcaption>Panneau de détail — métriques et aperçu d'un fichier sélectionné.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section id="cta">
+    <div class="banner">
+      <h2>Et si votre codebase se comprenait d'un coup d'œil ?</h2>
+      <p>On cherche des équipes pilotes et des partenaires pour aller plus loin — supervision d'infrastructure, dette technique, couche IA.</p>
+      <a href="contact.html" class="btn btn-primary">Discuter du projet</a>
+    </div>
+  </section>
+
+  <footer>
+    <p>Spatial Hub — Moteur de supervision 3D, local first. © 2026</p>
+    <p><a href="index.html">Accueil</a> · <a href="vision.html">Vision</a> · <a href="contact.html">Contact</a></p>
+  </footer>
+
+  <script src="js/main.js"></script>
+</body>
+</html>
